@@ -1,3 +1,4 @@
+
 import os
 import re
 import sqlite3
@@ -14,10 +15,42 @@ DOMAIN = os.environ.get("BASE_DOMAIN", "clx.cloud")
 ADMIN_PASSWORD = os.environ.get("CLEX_ADMIN_PASSWORD", "")
 DB = os.environ.get("DATABASE_PATH", "clex_cloud.db")
 
+SITE_URL = "https://clexcloud-production.up.railway.app"
+
 
 # =========================
 # GOOGLE SEARCH CONSOLE
 # =========================
+
+@app.route("/robots.txt")
+def robots_txt():
+    content = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        f"Sitemap: {SITE_URL}/sitemap.xml\n"
+    )
+
+    return content, 200, {
+        "Content-Type": "text/plain; charset=utf-8"
+    }
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>{SITE_URL}/</loc>
+    </url>
+    <url>
+        <loc>{SITE_URL}/admin</loc>
+    </url>
+</urlset>"""
+
+    return xml, 200, {
+        "Content-Type": "application/xml; charset=utf-8"
+    }
+
 
 @app.route("/<filename>")
 def google_verification(filename):
@@ -170,6 +203,8 @@ def page(title, content):
               content="EKE7OLwwIUsd83UlcyyFWPk3YYeIxzJ2ODxiBSIyRo0" />
 
         <title>{{ title }}</title>
+        <meta name="description"
+              content="CLEX CLOUD: hospedagem de sites, bots e soluções digitais.">
         <style>{{ style }}</style>
     </head>
     <body>
@@ -473,6 +508,10 @@ def logout():
     return redirect("/admin")
 
 
+# =========================
+# STATUS
+# =========================
+
 @app.route("/status")
 def status():
     return {
@@ -480,6 +519,10 @@ def status():
         "status": "online"
     }
 
+
+# =========================
+# INICIAR SERVIDOR
+# =========================
 
 if __name__ == "__main__":
     app.run(
