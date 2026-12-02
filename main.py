@@ -21,11 +21,9 @@ DB = os.environ.get("DATABASE_PATH", "clex_cloud.db")
 
 @app.route("/<filename>")
 def google_verification(filename):
-    # Só permite arquivos de verificação Google
     if not re.fullmatch(r"google[a-zA-Z0-9_-]+\.html", filename):
         return "Página não encontrada", 404
 
-    # O HTML precisa estar na mesma pasta do main.py
     return send_from_directory(
         os.path.dirname(os.path.abspath(__file__)),
         filename
@@ -167,6 +165,10 @@ def page(title, content):
         <meta charset="UTF-8">
         <meta name="viewport"
               content="width=device-width, initial-scale=1">
+
+        <meta name="google-site-verification"
+              content="EKE7OLwwIUsd83UlcyyFWPk3YYeIxzJ2ODxiBSIyRo0" />
+
         <title>{{ title }}</title>
         <style>{{ style }}</style>
     </head>
