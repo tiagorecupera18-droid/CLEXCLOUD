@@ -1,22 +1,40 @@
-
 import os
 import re
 import sqlite3
 from functools import wraps
-from flask import Flask, request, redirect, session, render_template_string, abort
+from flask import (
+    Flask, request, redirect, session,
+    render_template_string, send_from_directory
+)
 
 app = Flask(__name__)
-
-app.secret_key = os.environ.get("SECRET_KEY", "troque-esta-chave")
+app.secret_key = os.environ.get("SECRET_KEY", "clex-secret-change-me")
 
 DOMAIN = os.environ.get("BASE_DOMAIN", "clx.cloud")
 ADMIN_PASSWORD = os.environ.get("CLEX_ADMIN_PASSWORD", "")
-DB = "clex_cloud.db"
+DB = os.environ.get("DATABASE_PATH", "clex_cloud.db")
 
 
-# -------------------------
+# =========================
+# GOOGLE SEARCH CONSOLE
+# =========================
+
+@app.route("/<filename>")
+def google_verification(filename):
+    # Só permite arquivos de verificação Google
+    if not re.fullmatch(r"google[a-zA-Z0-9_-]+\.html", filename):
+        return "Página não encontrada", 404
+
+    # O HTML precisa estar na mesma pasta do main.py
+    return send_from_directory(
+        os.path.dirname(os.path.abspath(__file__)),
+        filename
+    )
+
+
+# =========================
 # BANCO DE DADOS
-# -------------------------
+# =========================
 
 def connect():
     con = sqlite3.connect(DB)
@@ -48,9 +66,9 @@ def init_db():
 init_db()
 
 
-# -------------------------
-# PRODUTOS DA CLEX CLOUD
-# -------------------------
+# =========================
+# PRODUTOS
+# =========================
 
 PRODUCTS = [
     ("Hospedagem de sites", "5 horas", "R$ 10,00"),
@@ -73,9 +91,9 @@ PRODUCTS = [
 ]
 
 
-# -------------------------
-# DESIGN DO SITE
-# -------------------------
+# =========================
+# DESIGN
+# =========================
 
 STYLE = """
 *{box-sizing:border-box}
@@ -134,6 +152,10 @@ textarea{min-height:120px}
     color:#ddd6fe;margin:18px 0;
 }
 footer{padding:30px 0;color:#777}
+@media(max-width:600px){
+    .wrap{padding:18px}
+    .links{gap:10px;font-size:12px}
+}
 """
 
 
@@ -172,9 +194,9 @@ def page(title, content):
     """, title=title, content=content, style=STYLE)
 
 
-# -------------------------
+# =========================
 # SUBDOMÍNIOS
-# -------------------------
+# =========================
 
 def get_tenant():
     host = request.host.split(":")[0].lower()
@@ -184,7 +206,6 @@ def get_tenant():
 
     sub = host[:-len("." + DOMAIN)]
 
-    # Só aceita um nível de subdomínio
     if "." in sub:
         return None
 
@@ -195,23 +216,31 @@ def get_tenant():
         ).fetchone()
 
 
-# -------------------------
+# =========================
 # SITE PRINCIPAL
-# -------------------------
+# =========================
 
 @app.route("/")
 def home():
     tenant = get_tenant()
 
     if tenant:
-        content = f"""
+        content = """
         <section class="hero">
             <span class="tag">SITE HOSPEDADO NA CLEX CLOUD</span>
-            <h1>{tenant["title"]}</h1>
-            <p>{tenant["description"]}</p>
+            <h1>{{ title }}</h1>
+            <p>{{ description }}</p>
         </section>
         """
-        return page(tenant["title"], content)
+
+        return page(
+            tenant["title"],
+            render_template_string(
+                content,
+                title=tenant["title"],
+                description=tenant["description"]
+            )
+        )
 
     cards = ""
 
@@ -222,9 +251,7 @@ def home():
             <h3>{name}</h3>
             <div class="price">{price}</div>
             <p>Serviço CLEX CLOUD</p>
-            <a class="btn" href="/#suporte">
-                Solicitar
-            </a>
+            <a class="btn" href="/#suporte">Solicitar</a>
         </article>
         """
 
@@ -269,9 +296,9 @@ def home():
     return page("CLEX CLOUD", content)
 
 
-# -------------------------
+# =========================
 # SUPORTE
-# -------------------------
+# =========================
 
 @app.post("/suporte")
 def support():
@@ -290,9 +317,9 @@ def support():
     return redirect("/#suporte")
 
 
-# -------------------------
-# LOGIN ADMINISTRATIVO
-# -------------------------
+# =========================
+# LOGIN ADMIN
+# =========================
 
 def admin_required(func):
     @wraps(func)
@@ -317,17 +344,18 @@ def admin_login():
         <h1>Painel administrativo</h1>
         <form method="post">
             <input type="password" name="password"
-                   placeholder="Senha do administrador" required>
+                   placeholder="Senha administrativa" required>
             <button class="btn">Entrar</button>
         </form>
     </section>
     """
+
     return page("Login CLEX CLOUD", content)
 
 
-# -------------------------
-# PAINEL E CADASTRO DE SITES
-# -------------------------
+# =========================
+# PAINEL
+# =========================
 
 @app.route("/admin/painel", methods=["GET", "POST"])
 @admin_required
@@ -337,12 +365,13 @@ def admin_panel():
         title = request.form.get("title", "").strip()
         description = request.form.get("description", "").strip()
 
+        valid = re.fullmatch(r"[a-z0-9-]{1,50}", sub)
+
         if (
-            re.fullmatch(r"[a-z0-9-]{1,50}", sub)
-            and title
+            valid and title
             and not sub.startswith("-")
             and not sub.endswith("-")
-            and sub not in ["www", "admin", "painel", "panel"]
+            and sub not in ["www", "admin", "painel"]
         ):
             try:
                 with connect() as con:
